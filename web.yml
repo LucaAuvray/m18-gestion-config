@@ -1,0 +1,30 @@
+---
+- name: Serveurs web
+  hosts: web
+  become: true
+  tasks:
+    - name: nginx est installe
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Page d'accueil deployee
+      ansible.builtin.copy:
+        content: "Bonjour depuis {{ inventory_hostname }}\n"
+        dest: /var/www/html/index.html
+        mode: "0644"
+      notify: Recharger nginx
+
+    - name: nginx demarre et active au boot
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Recharger nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded
