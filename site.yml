@@ -1,0 +1,8 @@
+---
+- name: Socle commun
+  hosts: all
+  become: true
+  roles:
+    - devsec.hardening.ssh_hardening
+    - pare_feu
+    - maj_auto

@@ -1,0 +1,3 @@
+---
+pare_feu_ports:
+  - "80"

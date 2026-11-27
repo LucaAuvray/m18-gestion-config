@@ -1,0 +1,8 @@
+---
+collections:
+  - name: devsec.hardening
+    version: "11.0.0"
+  - name: community.general
+    version: "14.0.1"
+  - name: ansible.posix
+    version: "2.2.2"

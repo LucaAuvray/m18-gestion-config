@@ -1,0 +1,26 @@
+---
+- name: ufw est installe
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: SSH autorise, avant toute activation
+  community.general.ufw:
+    rule: allow
+    port: ssh
+    proto: tcp
+
+- name: Ports propres au groupe
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop: "{{ pare_feu_ports | default([]) }}"
+
+- name: Tout refuser en entree, puis activer
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming
