@@ -1,0 +1,4 @@
+---
+ansible_ssh_common_args: >-
+  -o UserKnownHostsFile={{ inventory_dir }}/known_hosts
+ansible_python_interpreter: /usr/bin/python3
