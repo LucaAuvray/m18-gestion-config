@@ -40,6 +40,21 @@ Tous les tests sont en **lecture seule** : ils observent, ils ne modifient rien.
 | T51 | tous | Nom de machine = nom dans l'inventaire | `hostname` | `web-01`, etc. |
 | T52 | tous | Disque racine : plus de 15 % libre | `df -h /` | `Use%` sous 85 % |
 
+## Pannes provoquées (preuve que les tests échouent quand ils le doivent)
+
+Date : 2026-12-04. Heures en UTC. Les numéros `#` sont ceux des tâches de Semaphore (projet M18).
+
+| Panne provoquée | Test qui l'a vue | Simulation `site.yml --check --diff` | Réparation |
+|---|---|---|---|
+| nginx arrêté sur `web-01` (`service state=stopped`) | **T30** : tâche #21 rouge, `web-01 failed=1` | non essayée | `web.yml` : tâche #22, `web-01 changed=1` ; tests #23 verts |
+| Port 8080 ouvert à la main sur `web-02` (`ufw allow 8080/tcp`, 10:36:44) | **T13** : tâche #26 rouge, `T13 ECHEC : ports ouverts ['22', '80', '8080'], attendus ['22', '80']` | **n'a rien vu** : tâche #25 (10:36:59, port déjà ouvert), `changed=0` sur les 4 nœuds | **manuelle** (`ufw ... delete=true`, 10:38:28) ; tests #27 verts |
+
+**À retenir.** La simulation ne voit que ce que le dépôt **décrit** : le rôle `pare_feu` dit « ces règles doivent exister », pas « il n'existe que celles-là ».
+Un port ouvert en trop lui échappe. Les tests comparent l'état réel à une **liste fermée** (T13) : ils détectent ce que la simulation ne voit pas.
+Les deux outils sont complémentaires : simulation pour la dérive de ce qu'on gère, tests pour l'acceptation de l'état réel.
+
+Piste d'amélioration (non retenue pour l'instant) : rendre le rôle déclaratif en supprimant les règles non décrites. Un `ufw reset` systématique casserait le `changed=0` qui sert à détecter la dérive.
+
 ## Ce que ces tests ne couvrent pas (limites connues)
 
 - Ils vérifient l'**état**, pas le **contenu** de la sauvegarde ni la sécurité du système au-delà de ce qui est listé.
