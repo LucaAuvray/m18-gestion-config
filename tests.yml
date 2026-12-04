@@ -1,8 +1,10 @@
 ---
 # Lot de tests M18 : LECTURE SEULE, rien n'est modifie sur les machines.
-# Tests unitaires : un composant a la fois  -> --tags ssh | pare_feu | maj_auto | web | db | systeme
-# Non-regression  : tout rejouer apres chaque changement -> ce fichier + site.yml en --check --diff
-# Identifiants Txx : voir TESTS.md (tableau : test, commande, resultat attendu).
+# Un identifiant Txx = une assertion, dont le message d'echec donne la valeur observee.
+# Tests unitaires : un composant a la fois -> --tags ssh | pare_feu | maj_auto | web | db | systeme
+# Non-regression  : tout rejouer apres chaque changement -> ce fichier, puis site.yml en --check --diff
+# Limite connue : au premier echec d'un noeud, ses tests suivants ne sont pas joues (comportement d'Ansible).
+# Tableau des tests : voir TESTS.md.
 - name: Lot de tests M18
   hosts: all
   become: true
@@ -29,7 +31,7 @@
       ansible.builtin.assert:
         that: item.regle in sshd_effectif.stdout_lines
         success_msg: "{{ item.id }} OK : {{ item.regle }}"
-        fail_msg: "{{ item.id }} ECHEC : attendu '{{ item.regle }}'"
+        fail_msg: "{{ item.id }} ECHEC : attendu '{{ item.regle }}', trouve '{{ sshd_effectif.stdout_lines | select('match', '^' ~ item.regle.split(' ')[0] ~ ' ') | list | first | default('(absent)') }}'"
       loop: "{{ ssh_attendu }}"
       loop_control:
         label: "{{ item.id }}"
@@ -48,13 +50,25 @@
         ufw_ports_ouverts: "{{ ufw_etat.stdout_lines | select('match', '^[0-9]+/tcp +ALLOW') | map('regex_replace', '/tcp .*$', '') | list | sort }}"
       tags: [pare_feu]
 
-    - name: PARE-FEU - T10 actif, T11 entrant refuse par defaut, T12 SSH ouvert
+    - name: PARE-FEU - T10 ufw est actif
       ansible.builtin.assert:
-        that:
-          - "'Status: active' in ufw_etat.stdout_lines"
-          - "'Default: deny (incoming), allow (outgoing), disabled (routed)' in ufw_etat.stdout_lines"
-          - "'22' in ufw_ports_ouverts"
-        success_msg: "T10 T11 T12 OK : ufw actif, entrant refuse, SSH ouvert"
+        that: "'Status: active' in ufw_etat.stdout_lines"
+        success_msg: "T10 OK : ufw actif"
+        fail_msg: "T10 ECHEC : ufw n'est pas actif ({{ ufw_etat.stdout_lines | first | default('aucune sortie') }})"
+      tags: [pare_feu]
+
+    - name: PARE-FEU - T11 entrant refuse par defaut
+      ansible.builtin.assert:
+        that: "'Default: deny (incoming), allow (outgoing), disabled (routed)' in ufw_etat.stdout_lines"
+        success_msg: "T11 OK : entrant refuse par defaut"
+        fail_msg: "T11 ECHEC : politique par defaut inattendue : {{ ufw_etat.stdout_lines | select('match', '^Default') | list | first | default('(absente)') }}"
+      tags: [pare_feu]
+
+    - name: PARE-FEU - T12 SSH est ouvert
+      ansible.builtin.assert:
+        that: "'22' in ufw_ports_ouverts"
+        success_msg: "T12 OK : SSH ouvert"
+        fail_msg: "T12 ECHEC : SSH (22) non ouvert ; ports ouverts : {{ ufw_ports_ouverts }}"
       tags: [pare_feu]
 
     - name: PARE-FEU - T13 aucun autre port ouvert que ceux decrits dans le depot
@@ -81,14 +95,27 @@
       check_mode: false
       tags: [maj_auto]
 
-    - name: MAJ AUTO - T20 minuteur active, T21 minuteur en marche, T22 passage quotidien configure
+    - name: MAJ AUTO - T20 minuteur active
+      ansible.builtin.assert:
+        that: maj_minuteur.results[0].stdout == 'enabled'
+        success_msg: "T20 OK : minuteur active"
+        fail_msg: "T20 ECHEC : minuteur '{{ maj_minuteur.results[0].stdout }}', attendu 'enabled'"
+      tags: [maj_auto]
+
+    - name: MAJ AUTO - T21 minuteur en marche
+      ansible.builtin.assert:
+        that: maj_minuteur.results[1].stdout == 'active'
+        success_msg: "T21 OK : minuteur en marche"
+        fail_msg: "T21 ECHEC : minuteur '{{ maj_minuteur.results[1].stdout }}', attendu 'active'"
+      tags: [maj_auto]
+
+    - name: MAJ AUTO - T22 passage quotidien configure
       ansible.builtin.assert:
         that:
-          - maj_minuteur.results[0].stdout == 'enabled'
-          - maj_minuteur.results[1].stdout == 'active'
           - "'APT::Periodic::Update-Package-Lists \"1\";' in maj_conf.stdout_lines"
           - "'APT::Periodic::Unattended-Upgrade \"1\";' in maj_conf.stdout_lines"
-        success_msg: "T20 T21 T22 OK : mises a jour de securite automatiques"
+        success_msg: "T22 OK : passage quotidien configure"
+        fail_msg: "T22 ECHEC : /etc/apt/apt.conf.d/20auto-upgrades ne contient pas les deux lignes attendues : {{ maj_conf.stdout_lines }}"
       tags: [maj_auto]
 
     # ---------- SERVEURS WEB ----------
@@ -104,42 +131,53 @@
           failed_when: false
           check_mode: false
 
-        - name: WEB - T30 nginx actif, T31 nginx active au demarrage
+        - name: WEB - T30 nginx est actif
           ansible.builtin.assert:
-            that:
-              - nginx_etat.results[0].stdout == 'active'
-              - nginx_etat.results[1].stdout == 'enabled'
-            success_msg: "T30 T31 OK : nginx actif et active"
+            that: nginx_etat.results[0].stdout == 'active'
+            success_msg: "T30 OK : nginx actif"
+            fail_msg: "T30 ECHEC : nginx est '{{ nginx_etat.results[0].stdout }}', attendu 'active'"
+
+        - name: WEB - T31 nginx demarre au boot
+          ansible.builtin.assert:
+            that: nginx_etat.results[1].stdout == 'enabled'
+            success_msg: "T31 OK : nginx active au demarrage"
+            fail_msg: "T31 ECHEC : nginx est '{{ nginx_etat.results[1].stdout }}', attendu 'enabled'"
 
         - name: WEB - lire la page en local
           ansible.builtin.uri:
             url: http://127.0.0.1/
             return_content: true
+            timeout: 5
           register: page_locale
+          failed_when: false
           check_mode: false
 
         - name: WEB - T32 la page locale est la bonne
           ansible.builtin.assert:
             that:
-              - page_locale.status == 200
-              - (page_locale.content | trim) == ('Bonjour depuis ' ~ inventory_hostname)
+              - page_locale.status | default(-1) == 200
+              - (page_locale.content | default('') | trim) == ('Bonjour depuis ' ~ inventory_hostname)
             success_msg: "T32 OK : page locale conforme"
+            fail_msg: "T32 ECHEC : HTTP {{ page_locale.status | default(-1) }}, contenu '{{ page_locale.content | default('') | trim }}', attendu 'Bonjour depuis {{ inventory_hostname }}'"
 
         - name: WEB - lire la page depuis le controleur
           ansible.builtin.uri:
             url: "http://{{ ansible_host }}/"
             return_content: true
+            timeout: 5
           delegate_to: localhost
           become: false
           register: page_distante
+          failed_when: false
           check_mode: false
 
         - name: WEB - T33 la page est servie depuis le controleur (le pare-feu laisse passer le port 80)
           ansible.builtin.assert:
             that:
-              - page_distante.status == 200
-              - (page_distante.content | trim) == ('Bonjour depuis ' ~ inventory_hostname)
+              - page_distante.status | default(-1) == 200
+              - (page_distante.content | default('') | trim) == ('Bonjour depuis ' ~ inventory_hostname)
             success_msg: "T33 OK : page servie a travers le pare-feu"
+            fail_msg: "T33 ECHEC : HTTP {{ page_distante.status | default(-1) }} depuis le controleur, contenu '{{ page_distante.content | default('') | trim }}'"
 
     # ---------- BASE DE DONNEES ----------
     - name: Tests de la base de donnees
@@ -152,17 +190,23 @@
               - db_password is defined
               - db_password | length > 0
             success_msg: "T40 OK : coffre dechiffre (la valeur n'est jamais affichee)"
+            fail_msg: "T40 ECHEC : db_password absent ou vide (la valeur n'est jamais affichee)"
 
-        - name: DB - T41 le port 80 n'est pas joignable depuis le controleur
-          ansible.builtin.wait_for:
-            host: "{{ ansible_host }}"
-            port: 80
-            state: stopped
-            connect_timeout: 3
-            timeout: 5
+        - name: DB - tentative de connexion au port 80 depuis le controleur
+          ansible.builtin.uri:
+            url: "http://{{ ansible_host }}/"
+            timeout: 3
           delegate_to: localhost
           become: false
+          register: port80
+          failed_when: false
           check_mode: false
+
+        - name: DB - T41 le port 80 n'est pas joignable depuis le controleur
+          ansible.builtin.assert:
+            that: port80.status | default(-1) == -1
+            success_msg: "T41 OK : port 80 ferme"
+            fail_msg: "T41 ECHEC : le port 80 de {{ inventory_hostname }} repond (HTTP {{ port80.status }}), il devrait etre ferme"
 
     # ---------- SYSTEME ----------
     - name: Tests systeme
@@ -174,10 +218,24 @@
           changed_when: false
           check_mode: false
 
-        - name: SYSTEME - T50 aucun service en echec, T51 nom de machine conforme a l'inventaire, T52 disque racine sous 85 pour cent
+        - name: SYSTEME - disque racine
+          ansible.builtin.set_fact:
+            racine: "{{ ansible_facts.mounts | selectattr('mount', 'equalto', '/') | first }}"
+
+        - name: SYSTEME - T50 aucun service en echec
           ansible.builtin.assert:
-            that:
-              - services_en_echec.stdout_lines | length == 0
-              - ansible_facts.hostname == inventory_hostname
-              - (ansible_facts.mounts | selectattr('mount', 'equalto', '/') | map(attribute='size_available') | first) > 0.15 * (ansible_facts.mounts | selectattr('mount', 'equalto', '/') | map(attribute='size_total') | first)
-            success_msg: "T50 T51 T52 OK : systeme sain"
+            that: services_en_echec.stdout_lines | length == 0
+            success_msg: "T50 OK : aucun service en echec"
+            fail_msg: "T50 ECHEC : services en echec : {{ services_en_echec.stdout_lines }}"
+
+        - name: SYSTEME - T51 nom de machine conforme a l'inventaire
+          ansible.builtin.assert:
+            that: ansible_facts.hostname == inventory_hostname
+            success_msg: "T51 OK : nom de machine conforme"
+            fail_msg: "T51 ECHEC : machine '{{ ansible_facts.hostname }}', inventaire '{{ inventory_hostname }}'"
+
+        - name: SYSTEME - T52 disque racine, plus de 15 pour cent libre
+          ansible.builtin.assert:
+            that: racine.size_available / racine.size_total > 0.15
+            success_msg: "T52 OK : {{ (racine.size_available * 100 / racine.size_total) | round(1) }} pour cent libre"
+            fail_msg: "T52 ECHEC : disque racine libre a {{ (racine.size_available * 100 / racine.size_total) | round(1) }} pour cent, minimum 15"

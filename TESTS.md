@@ -35,7 +35,7 @@ Tous les tests sont en **lecture seule** : ils observent, ils ne modifient rien.
 | T32 | web | La page locale est la bonne | `curl -s http://127.0.0.1/` | `Bonjour depuis <nom du nœud>` |
 | T33 | web | La page est servie à travers le pare-feu | `curl -s http://172.2.20.61/` (depuis `ctrl`) | `Bonjour depuis web-01` |
 | T40 | db | Le coffre Vault se déchiffre, secret non vide | (fait par `tests.yml`, la valeur n'est jamais affichée) | `T40 OK` |
-| T41 | db | Le port 80 n'est pas joignable | `nc -zv -w3 172.2.20.63 80` (depuis `ctrl`) | échec de connexion |
+| T41 | db | Le port 80 n'est pas joignable | `curl -s -m 3 -o /dev/null http://172.2.20.63/ ; echo $?` (depuis `ctrl`) | `28` (délai dépassé) |
 | T50 | tous | Aucun service systemd en échec | `systemctl --failed --no-legend` | aucune ligne |
 | T51 | tous | Nom de machine = nom dans l'inventaire | `hostname` | `web-01`, etc. |
 | T52 | tous | Disque racine : plus de 15 % libre | `df -h /` | `Use%` sous 85 % |
@@ -43,4 +43,5 @@ Tous les tests sont en **lecture seule** : ils observent, ils ne modifient rien.
 ## Ce que ces tests ne couvrent pas (limites connues)
 
 - Ils vérifient l'**état**, pas le **contenu** de la sauvegarde ni la sécurité du système au-delà de ce qui est listé.
-- Un test qui n'a jamais échoué n'est pas prouvé : voir le journal du projet pour les pannes provoquées exprès.
+- **Arrêt par nœud** : au premier échec d'un nœud, Ansible ne joue pas ses tests suivants. On voit la panne, pas la liste complète des défauts de ce nœud.
+- **Un identifiant = une assertion** : `T01` à `T07` tournent dans une même boucle, les autres sont des tâches séparées.
