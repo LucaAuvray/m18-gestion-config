@@ -1,0 +1,183 @@
+---
+# Lot de tests M18 : LECTURE SEULE, rien n'est modifie sur les machines.
+# Tests unitaires : un composant a la fois  -> --tags ssh | pare_feu | maj_auto | web | db | systeme
+# Non-regression  : tout rejouer apres chaque changement -> ce fichier + site.yml en --check --diff
+# Identifiants Txx : voir TESTS.md (tableau : test, commande, resultat attendu).
+- name: Lot de tests M18
+  hosts: all
+  become: true
+  gather_facts: true
+  vars:
+    ssh_attendu:
+      - { id: T01, regle: "permitrootlogin no" }
+      - { id: T02, regle: "passwordauthentication no" }
+      - { id: T03, regle: "authenticationmethods publickey" }
+      - { id: T04, regle: "maxauthtries 2" }
+      - { id: T05, regle: "allowtcpforwarding no" }
+      - { id: T06, regle: "allowagentforwarding no" }
+      - { id: T07, regle: "x11forwarding no" }
+  tasks:
+    # ---------- SSH ----------
+    - name: SSH - lire la configuration effective (sshd -T)
+      ansible.builtin.command: sshd -T
+      register: sshd_effectif
+      changed_when: false
+      check_mode: false
+      tags: [ssh]
+
+    - name: SSH - T01 a T07 reglages durcis effectifs
+      ansible.builtin.assert:
+        that: item.regle in sshd_effectif.stdout_lines
+        success_msg: "{{ item.id }} OK : {{ item.regle }}"
+        fail_msg: "{{ item.id }} ECHEC : attendu '{{ item.regle }}'"
+      loop: "{{ ssh_attendu }}"
+      loop_control:
+        label: "{{ item.id }}"
+      tags: [ssh]
+
+    # ---------- PARE-FEU ----------
+    - name: PARE-FEU - lire l'etat (ufw status verbose)
+      ansible.builtin.command: ufw status verbose
+      register: ufw_etat
+      changed_when: false
+      check_mode: false
+      tags: [pare_feu]
+
+    - name: PARE-FEU - ports TCP ouverts en IPv4
+      ansible.builtin.set_fact:
+        ufw_ports_ouverts: "{{ ufw_etat.stdout_lines | select('match', '^[0-9]+/tcp +ALLOW') | map('regex_replace', '/tcp .*$', '') | list | sort }}"
+      tags: [pare_feu]
+
+    - name: PARE-FEU - T10 actif, T11 entrant refuse par defaut, T12 SSH ouvert
+      ansible.builtin.assert:
+        that:
+          - "'Status: active' in ufw_etat.stdout_lines"
+          - "'Default: deny (incoming), allow (outgoing), disabled (routed)' in ufw_etat.stdout_lines"
+          - "'22' in ufw_ports_ouverts"
+        success_msg: "T10 T11 T12 OK : ufw actif, entrant refuse, SSH ouvert"
+      tags: [pare_feu]
+
+    - name: PARE-FEU - T13 aucun autre port ouvert que ceux decrits dans le depot
+      ansible.builtin.assert:
+        that: ufw_ports_ouverts == ((['22'] + (pare_feu_ports | default([]))) | sort)
+        success_msg: "T13 OK : ports ouverts {{ ufw_ports_ouverts }}"
+        fail_msg: "T13 ECHEC : ports ouverts {{ ufw_ports_ouverts }}, attendus {{ ((['22'] + (pare_feu_ports | default([]))) | sort) }}"
+      tags: [pare_feu]
+
+    # ---------- MISES A JOUR AUTOMATIQUES ----------
+    - name: MAJ AUTO - etat du minuteur apt-daily-upgrade
+      ansible.builtin.command: "systemctl {{ item }} apt-daily-upgrade.timer"
+      register: maj_minuteur
+      loop: [is-enabled, is-active]
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      tags: [maj_auto]
+
+    - name: MAJ AUTO - lire la configuration apt
+      ansible.builtin.command: cat /etc/apt/apt.conf.d/20auto-upgrades
+      register: maj_conf
+      changed_when: false
+      check_mode: false
+      tags: [maj_auto]
+
+    - name: MAJ AUTO - T20 minuteur active, T21 minuteur en marche, T22 passage quotidien configure
+      ansible.builtin.assert:
+        that:
+          - maj_minuteur.results[0].stdout == 'enabled'
+          - maj_minuteur.results[1].stdout == 'active'
+          - "'APT::Periodic::Update-Package-Lists \"1\";' in maj_conf.stdout_lines"
+          - "'APT::Periodic::Unattended-Upgrade \"1\";' in maj_conf.stdout_lines"
+        success_msg: "T20 T21 T22 OK : mises a jour de securite automatiques"
+      tags: [maj_auto]
+
+    # ---------- SERVEURS WEB ----------
+    - name: Tests des serveurs web
+      when: "'web' in group_names"
+      tags: [web]
+      block:
+        - name: WEB - etat du service nginx
+          ansible.builtin.command: "systemctl {{ item }} nginx"
+          register: nginx_etat
+          loop: [is-active, is-enabled]
+          changed_when: false
+          failed_when: false
+          check_mode: false
+
+        - name: WEB - T30 nginx actif, T31 nginx active au demarrage
+          ansible.builtin.assert:
+            that:
+              - nginx_etat.results[0].stdout == 'active'
+              - nginx_etat.results[1].stdout == 'enabled'
+            success_msg: "T30 T31 OK : nginx actif et active"
+
+        - name: WEB - lire la page en local
+          ansible.builtin.uri:
+            url: http://127.0.0.1/
+            return_content: true
+          register: page_locale
+          check_mode: false
+
+        - name: WEB - T32 la page locale est la bonne
+          ansible.builtin.assert:
+            that:
+              - page_locale.status == 200
+              - (page_locale.content | trim) == ('Bonjour depuis ' ~ inventory_hostname)
+            success_msg: "T32 OK : page locale conforme"
+
+        - name: WEB - lire la page depuis le controleur
+          ansible.builtin.uri:
+            url: "http://{{ ansible_host }}/"
+            return_content: true
+          delegate_to: localhost
+          become: false
+          register: page_distante
+          check_mode: false
+
+        - name: WEB - T33 la page est servie depuis le controleur (le pare-feu laisse passer le port 80)
+          ansible.builtin.assert:
+            that:
+              - page_distante.status == 200
+              - (page_distante.content | trim) == ('Bonjour depuis ' ~ inventory_hostname)
+            success_msg: "T33 OK : page servie a travers le pare-feu"
+
+    # ---------- BASE DE DONNEES ----------
+    - name: Tests de la base de donnees
+      when: "'db' in group_names"
+      tags: [db]
+      block:
+        - name: DB - T40 le secret du coffre Vault se dechiffre et n'est pas vide
+          ansible.builtin.assert:
+            that:
+              - db_password is defined
+              - db_password | length > 0
+            success_msg: "T40 OK : coffre dechiffre (la valeur n'est jamais affichee)"
+
+        - name: DB - T41 le port 80 n'est pas joignable depuis le controleur
+          ansible.builtin.wait_for:
+            host: "{{ ansible_host }}"
+            port: 80
+            state: stopped
+            connect_timeout: 3
+            timeout: 5
+          delegate_to: localhost
+          become: false
+          check_mode: false
+
+    # ---------- SYSTEME ----------
+    - name: Tests systeme
+      tags: [systeme]
+      block:
+        - name: SYSTEME - lister les services en echec
+          ansible.builtin.command: systemctl --failed --no-legend
+          register: services_en_echec
+          changed_when: false
+          check_mode: false
+
+        - name: SYSTEME - T50 aucun service en echec, T51 nom de machine conforme a l'inventaire, T52 disque racine sous 85 pour cent
+          ansible.builtin.assert:
+            that:
+              - services_en_echec.stdout_lines | length == 0
+              - ansible_facts.hostname == inventory_hostname
+              - (ansible_facts.mounts | selectattr('mount', 'equalto', '/') | map(attribute='size_available') | first) > 0.15 * (ansible_facts.mounts | selectattr('mount', 'equalto', '/') | map(attribute='size_total') | first)
+            success_msg: "T50 T51 T52 OK : systeme sain"
