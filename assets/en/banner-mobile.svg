@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 320" width="640" height="320" role="img" aria-labelledby="t d">
+  <title id="t">Configuration management</title>
+  <desc id="d">Four servers described in git, applied and tested from a web UI</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0b1220"/><stop offset="1" stop-color="#0d3140"/></linearGradient>
+    <linearGradient id="shield" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="#0e7490"/></linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0v32" fill="none" stroke="#fff" stroke-opacity="0.045"/></pattern>
+  </defs>
+  <style>text { font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; }</style>
+  <rect width="640" height="320" fill="url(#bg)"/>
+  <rect width="640" height="320" fill="url(#grid)"/>
+  <g transform="translate(36 36) scale(0.78)"><rect x="12" y="12" width="104" height="104" rx="26" fill="url(#shield)"/><text x="64" y="90" text-anchor="middle" font-size="68" font-weight="700" fill="#fff">C</text></g>
+  <text x="160" y="97" font-size="30" font-weight="700" fill="#f1f5f9" letter-spacing="-1">Configuration management</text>
+  <text x="36" y="196" font-size="26" fill="#9fb3c8">Four servers described in git, applied</text>
+  <text x="36" y="230" font-size="26" fill="#9fb3c8">and tested from a web UI</text>
+</svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 150" width="1200" height="150" role="img" aria-label="4 Debian servers managed, 23 read-only tests, 0 changes when the base is replayed">
+  <defs><linearGradient id="a" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#5eead4" stop-opacity="0"/><stop offset="0.5" stop-color="#5eead4"/><stop offset="1" stop-color="#5eead4" stop-opacity="0"/></linearGradient></defs>
+  <style>
+    text { font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; }
+    .n { font-size: 58px; font-weight: 700; fill: #5eead4; }
+    .u { font-size: 28px; font-weight: 600; fill: #5eead4; fill-opacity: 0.7; }
+    .l { font-size: 19px; fill: #9198a1; }
+  </style>
+  <rect width="1200" height="3" fill="url(#a)"/>
+  <text class="n" x="200" y="86" text-anchor="middle">4</text><text class="l" x="200" y="122" text-anchor="middle">Debian servers managed</text>
+  <line x1="400" y1="30" x2="400" y2="126" stroke="#30363d"/><text class="n" x="600" y="86" text-anchor="middle">23</text><text class="l" x="600" y="122" text-anchor="middle">read-only tests</text>
+  <line x1="800" y1="30" x2="800" y2="126" stroke="#30363d"/><text class="n" x="1000" y="86" text-anchor="middle">0</text><text class="l" x="1000" y="122" text-anchor="middle">changes when the base is replayed</text>
+  <rect y="149" width="1200" height="1" fill="#30363d"/>
+</svg>
