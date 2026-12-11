@@ -120,6 +120,17 @@ ansible-playbook tests.yml --tags pare_feu --limit web-01 --vault-password-file 
 
 Le tableau complet est dans [`TESTS.md`](TESTS.md). Le rapport rédigé (campagnes datées, pannes provoquées, anomalies, limites) est dans [`docs/RAPPORT-TESTS.md`](docs/RAPPORT-TESTS.md).
 
+## Documentation
+
+| Document | Contenu |
+|:--|:--|
+| [Documentation technique](docs/DOC-TECHNIQUE.md) | Architecture, dépôt, configuration de Semaphore, procédures, sauvegarde, dépannage |
+| [Guide de l'utilisateur](docs/DOC-UTILISATEUR.md) | Lancer une tâche, lire un résultat, réagir à une alerte |
+| [Dossier de choix](docs/DOSSIER-DE-CHOIX.md) | Spécifications, alternatives, volets juridique, éthique et environnemental, risques |
+| [Recherche de solutions](docs/RECHERCHE-SOLUTIONS.md) | Comparaison d'outils, y compris ceux non réalisables ici |
+| [Journaux](docs/JOURNAUX.md) | Où sont les traces et ce qu'elles montrent |
+| [Rapport de tests](docs/RAPPORT-TESTS.md) | Campagnes datées, pannes provoquées, limites |
+
 ## Choix techniques
 
 | Choix | Ce que ça apporte |

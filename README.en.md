@@ -124,6 +124,19 @@ ansible-playbook tests.yml --tags pare_feu --limit web-01 --vault-password-file 
 
 The full table is in [`TESTS.md`](TESTS.md) (in French). The written test report (dated campaigns, provoked failures, anomalies, limits) is in [`docs/RAPPORT-TESTS.md`](docs/RAPPORT-TESTS.md) (in French).
 
+## Documentation
+
+All documents are in French.
+
+| Document | Content |
+|:--|:--|
+| [Technical documentation](docs/DOC-TECHNIQUE.md) | Architecture, repository, Semaphore setup, procedures, backup, troubleshooting |
+| [User guide](docs/DOC-UTILISATEUR.md) | Run a task, read a result, react to an alert |
+| [Design choices](docs/DOSSIER-DE-CHOIX.md) | Requirements, alternatives, legal, ethical and environmental aspects, risks |
+| [Solution research](docs/RECHERCHE-SOLUTIONS.md) | Tool comparison, including those not feasible here |
+| [Logs](docs/JOURNAUX.md) | Where the traces are and what they show |
+| [Test report](docs/RAPPORT-TESTS.md) | Dated campaigns, provoked failures, limits |
+
 ## Technical choices
 
 | Choice | What it brings |
